@@ -1,0 +1,116 @@
+===== Get all movies =====
+$ http://localhost:3000/movies
+[{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"}]
+HTTP 200
+
+===== Get one movie =====
+$ http://localhost:3000/movies/1
+{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"}
+HTTP 200
+
+===== Get a missing movie =====
+$ http://localhost:3000/movies/999
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+HTTP 404
+
+===== Create a valid movie =====
+$ -X POST http://localhost:3000/movies -H Content-Type: application/json -d {"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+HTTP 201
+
+===== Create an invalid movie =====
+$ -X POST http://localhost:3000/movies -H Content-Type: application/json -d {"title":"","year":"not a number"}
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["title must be a non-empty string","year must be a valid integer","genre is required"]}}
+HTTP 400
+
+===== Get all movies after create =====
+$ http://localhost:3000/movies
+[{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== PUT replace movie 1 =====
+$ -X PUT http://localhost:3000/movies/1 -H Content-Type: application/json -d {"title":"Inception","year":2010,"genre":"Sci-Fi"}
+{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"}
+HTTP 200
+
+===== Invalid incomplete PUT =====
+$ -X PUT http://localhost:3000/movies/1 -H Content-Type: application/json -d {"title":"The Matrix"}
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["year is required","genre is required"]}}
+HTTP 400
+
+===== PATCH movie 1 =====
+$ -X PATCH http://localhost:3000/movies/1 -H Content-Type: application/json -d {"year":2000}
+{"id":1,"title":"Inception","year":2000,"genre":"Sci-Fi"}
+HTTP 200
+
+===== PATCH with invalid value =====
+$ -X PATCH http://localhost:3000/movies/1 -H Content-Type: application/json -d {"year":"not a number"}
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["year must be a valid integer"]}}
+HTTP 400
+
+===== PATCH on missing movie =====
+$ -X PATCH http://localhost:3000/movies/999 -H Content-Type: application/json -d {"year":2001}
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+HTTP 404
+
+===== Filter by genre =====
+$ http://localhost:3000/movies?genre=Thriller
+[{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"}]
+HTTP 200
+
+===== Filter by minYear =====
+$ http://localhost:3000/movies?minYear=2010
+[{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== Filter by genre and minYear =====
+$ http://localhost:3000/movies?genre=Sci-Fi&minYear=2000
+[{"id":1,"title":"Inception","year":2000,"genre":"Sci-Fi"},{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== Filter with no matches =====
+$ http://localhost:3000/movies?genre=Western
+[]
+HTTP 200
+
+===== Filter + sort by year =====
+$ http://localhost:3000/movies?genre=Sci-Fi&minYear=2000&sort=year
+[{"id":1,"title":"Inception","year":2000,"genre":"Sci-Fi"},{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== Sort by title =====
+$ http://localhost:3000/movies?sort=title
+[{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"},{"id":1,"title":"Inception","year":2000,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== Invalid minYear =====
+$ http://localhost:3000/movies?minYear=invalid
+{"error":{"code":"INVALID_QUERY","message":"minYear must be a valid integer"}}
+HTTP 400
+
+===== Invalid sort =====
+$ http://localhost:3000/movies?sort=banana
+{"error":{"code":"INVALID_QUERY","message":"sort must be 'year' or 'title'"}}
+HTTP 400
+
+===== GET /movies after sorted requests (original order kept) =====
+$ http://localhost:3000/movies
+[{"id":1,"title":"Inception","year":2000,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+HTTP 200
+
+===== Delete movie 1 =====
+$ -X DELETE http://localhost:3000/movies/1
+
+HTTP 204
+
+===== Delete the same movie again =====
+$ -X DELETE http://localhost:3000/movies/1
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+HTTP 404
+
+===== Unknown route =====
+$ http://localhost:3000/does-not-exist
+{"error":{"code":"ROUTE_NOT_FOUND","message":"The requested route does not exist"}}
+HTTP 404
+
+DONE

@@ -1,0 +1,110 @@
+# Movie API — Week 2 requests
+# Run top to bottom after a fresh `node app.js` start.
+# Fresh state: id 1 Inception 2010 Sci-Fi, id 2 The Matrix 1999 Sci-Fi, id 3 Parasite 2019 Thriller.
+# After POST, id 4 = Arrival exists. PUT/PATCH keep id 1. DELETE removes id 1 near the end.
+
+### Get all movies
+GET http://localhost:3000/movies
+
+### Get one movie
+GET http://localhost:3000/movies/1
+
+### Get a missing movie
+GET http://localhost:3000/movies/999
+
+### Create a valid movie (becomes id 4)
+POST http://localhost:3000/movies
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "year": 2016,
+  "genre": "Sci-Fi"
+}
+
+### Create an invalid movie
+POST http://localhost:3000/movies
+Content-Type: application/json
+
+{
+  "title": "",
+  "year": "not a number"
+}
+
+### Get all movies after create (should include Arrival id 4)
+GET http://localhost:3000/movies
+
+### PUT replace movie 1 (full replacement, keeps id 1)
+PUT http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "title": "Inception",
+  "year": 2010,
+  "genre": "Sci-Fi"
+}
+
+### Invalid incomplete PUT (missing year and genre)
+PUT http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "title": "The Matrix"
+}
+
+### PATCH movie 1 (only year changes)
+PATCH http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "year": 2000
+}
+
+### PATCH with an invalid value
+PATCH http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "year": "not a number"
+}
+
+### PATCH on a missing movie
+PATCH http://localhost:3000/movies/999
+Content-Type: application/json
+
+{
+  "year": 2001
+}
+
+### Filter by genre
+GET http://localhost:3000/movies?genre=Thriller
+
+### Filter by minYear
+GET http://localhost:3000/movies?minYear=2010
+
+### Filter by genre and minYear
+GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000
+
+### Filter with no matches
+GET http://localhost:3000/movies?genre=Western
+
+### Filter + sort by year
+GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000&sort=year
+
+### Sort by title
+GET http://localhost:3000/movies?sort=title
+
+### Invalid minYear
+GET http://localhost:3000/movies?minYear=invalid
+
+### Invalid sort
+GET http://localhost:3000/movies?sort=banana
+
+### Delete movie 1 (204, no body)
+DELETE http://localhost:3000/movies/1
+
+### Delete the same movie again (404)
+DELETE http://localhost:3000/movies/1
+
+### Unknown route
+GET http://localhost:3000/does-not-exist
