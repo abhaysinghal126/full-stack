@@ -1,27 +1,17 @@
+require("dotenv").config();
+
 const express = require("express");
 const morgan = require("morgan");
+const pool = require("./db");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Parse JSON request bodies before the routes
 app.use(express.json());
 
-// Simple logger used only while demonstrating middleware (disabled in final version)
-// function simpleLogger(req, res, next) {
-//   console.log(req.method, req.originalUrl);
-//   next();
-// }
-// app.use(simpleLogger);
-
 // Morgan logs every request in a compact "dev" format
 app.use(morgan("dev"));
-
-let movies = [
-  { id: 1, title: "Inception", year: 2010, genre: "Sci-Fi" },
-  { id: 2, title: "The Matrix", year: 1999, genre: "Sci-Fi" },
-  { id: 3, title: "Parasite", year: 2019, genre: "Thriller" }
-];
 
 // Validation rules from the assignment
 function validateMovie(body, partial = false) {
@@ -33,14 +23,14 @@ function validateMovie(body, partial = false) {
     errors.push("title must be a non-empty string");
   }
 
+  if (!partial && body.director === undefined) errors.push("director is required");
+  if (body.director !== undefined && (typeof body.director !== "string" || body.director.trim().length === 0)) {
+    errors.push("director must be a non-empty string");
+  }
+
   if (!partial && body.year === undefined) errors.push("year is required");
   if (body.year !== undefined && (!Number.isInteger(body.year) || body.year < 1888 || body.year > maximumYear)) {
     errors.push("year must be a valid integer");
-  }
-
-  if (!partial && body.genre === undefined) errors.push("genre is required");
-  if (body.genre !== undefined && (typeof body.genre !== "string" || body.genre.trim().length === 0)) {
-    errors.push("genre must be a non-empty string");
   }
 
   return errors;
@@ -59,61 +49,99 @@ function movieNotFound(res) {
   });
 }
 
-// GET /movies with optional genre, minYear and sort query params
-app.get("/movies", (req, res) => {
-  const { genre, minYear, sort } = req.query;
+function invalidId(res) {
+  return res.status(400).json({
+    error: { code: "INVALID_ID", message: "id must be a positive integer" }
+  });
+}
 
-  // Always work on a copy so the original array order is never changed
-  let result = [...movies];
-
-  if (genre !== undefined) {
-    result = result.filter((m) => m.genre.toLowerCase() === genre.toLowerCase());
+function parseId(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    invalidId(res);
+    return null;
   }
+  return id;
+}
 
-  if (minYear !== undefined) {
-    if (minYear.trim() === "") {
+// GET /health/database — verifies the Postgres connection
+app.get("/health/database", async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT NOW() AS database_time");
+    res.status(200).json({ status: "ok", databaseTime: result.rows[0].database_time });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /movies with optional director, year and sortBy query params
+app.get("/movies", async (req, res, next) => {
+  try {
+    const { director, year, sortBy } = req.query;
+
+    const conditions = [];
+    const values = [];
+
+    if (director !== undefined) {
+      values.push(director);
+      conditions.push(`LOWER(director) = LOWER($${values.length})`);
+    }
+
+    if (year !== undefined) {
+      const yearNumber = Number(year);
+      if (!Number.isInteger(yearNumber)) {
+        return res.status(400).json({
+          error: { code: "INVALID_QUERY", message: "year must be a valid integer" }
+        });
+      }
+      values.push(yearNumber);
+      conditions.push(`release_year = $${values.length}`);
+    }
+
+    const sortColumns = { id: "id", year: "release_year", title: "title" };
+    const orderBy = sortBy === undefined ? "id" : sortColumns[sortBy];
+    if (orderBy === undefined) {
       return res.status(400).json({
-        error: { code: "INVALID_QUERY", message: "minYear must be a valid integer" }
+        error: { code: "INVALID_QUERY", message: "sortBy must be 'id', 'year' or 'title'" }
       });
     }
-    const year = Number(minYear);
-    if (!Number.isInteger(year)) {
-      return res.status(400).json({
-        error: { code: "INVALID_QUERY", message: "minYear must be a valid integer" }
-      });
-    }
-    result = result.filter((m) => m.year >= year);
-  }
 
-  if (sort !== undefined) {
-    if (sort === "year") {
-      result.sort((a, b) => a.year - b.year);
-    } else if (sort === "title") {
-      result.sort((a, b) => a.title.localeCompare(b.title));
-    } else {
-      return res.status(400).json({
-        error: { code: "INVALID_QUERY", message: "sort must be 'year' or 'title'" }
-      });
+    let sql = "SELECT id, title, director, release_year AS year FROM movies";
+    if (conditions.length > 0) {
+      sql += ` WHERE ${conditions.join(" AND ")}`;
     }
-  }
+    sql += ` ORDER BY ${orderBy}`;
 
-  res.status(200).json(result);
+    const result = await pool.query(sql, values);
+    res.status(200).json(result.rows);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // GET /movies/:id
-app.get("/movies/:id", (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const movie = movies.find((m) => m.id === id);
+app.get("/movies/:id", async (req, res, next) => {
+  const id = parseId(req, res);
+  if (id === null) return;
 
-  if (!movie) {
-    return movieNotFound(res);
+  try {
+    const result = await pool.query(
+      "SELECT id, title, director, release_year AS year FROM movies WHERE id = $1",
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return movieNotFound(res);
+    }
+
+    res.status(200).json(result.rows[0]);
+  } catch (error) {
+    next(error);
   }
-
-  res.status(200).json(movie);
 });
 
 // POST /movies
-app.post("/movies", (req, res) => {
+app.post("/movies", async (req, res, next) => {
   const body = req.body || {};
   const errors = validateMovie(body, false);
 
@@ -121,21 +149,24 @@ app.post("/movies", (req, res) => {
     return validationError(res, errors);
   }
 
-  const newId = movies.length > 0 ? Math.max(...movies.map((m) => m.id)) + 1 : 1;
-  const newMovie = { id: newId, title: body.title, year: body.year, genre: body.genre };
-  movies.push(newMovie);
+  try {
+    const result = await pool.query(
+      `INSERT INTO movies (title, director, release_year)
+       VALUES ($1, $2, $3)
+       RETURNING id, title, director, release_year AS year`,
+      [body.title, body.director, body.year]
+    );
 
-  res.status(201).json(newMovie);
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // PUT /movies/:id (full replacement, keeps the id)
-app.put("/movies/:id", (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const index = movies.findIndex((m) => m.id === id);
-
-  if (index === -1) {
-    return movieNotFound(res);
-  }
+app.put("/movies/:id", async (req, res, next) => {
+  const id = parseId(req, res);
+  if (id === null) return;
 
   const body = req.body || {};
   const errors = validateMovie(body, false);
@@ -144,44 +175,89 @@ app.put("/movies/:id", (req, res) => {
     return validationError(res, errors);
   }
 
-  movies[index] = { id, title: body.title, year: body.year, genre: body.genre };
-  res.status(200).json(movies[index]);
+  try {
+    const result = await pool.query(
+      `UPDATE movies
+       SET title = $1, director = $2, release_year = $3
+       WHERE id = $4
+       RETURNING id, title, director, release_year AS year`,
+      [body.title, body.director, body.year, id]
+    );
+
+    if (result.rows.length === 0) {
+      return movieNotFound(res);
+    }
+
+    res.status(200).json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // PATCH /movies/:id (partial update, only provided properties)
-app.patch("/movies/:id", (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const index = movies.findIndex((m) => m.id === id);
-
-  if (index === -1) {
-    return movieNotFound(res);
-  }
+app.patch("/movies/:id", async (req, res, next) => {
+  const id = parseId(req, res);
+  if (id === null) return;
 
   const body = req.body || {};
-  const errors = validateMovie(body, true);
+  const updatable = { title: "title", director: "director", year: "release_year" };
 
+  const fields = Object.keys(updatable).filter((key) => body[key] !== undefined);
+  if (fields.length === 0) {
+    return validationError(res, ["at least one of title, director or year is required"]);
+  }
+
+  const errors = validateMovie(body, true);
   if (errors.length > 0) {
     return validationError(res, errors);
   }
 
-  if (body.title !== undefined) movies[index].title = body.title;
-  if (body.year !== undefined) movies[index].year = body.year;
-  if (body.genre !== undefined) movies[index].genre = body.genre;
+  try {
+    const setClauses = [];
+    const values = [];
+    for (const key of fields) {
+      values.push(body[key]);
+      setClauses.push(`${updatable[key]} = $${values.length}`);
+    }
+    values.push(id);
 
-  res.status(200).json(movies[index]);
+    const result = await pool.query(
+      `UPDATE movies
+       SET ${setClauses.join(", ")}
+       WHERE id = $${values.length}
+       RETURNING id, title, director, release_year AS year`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      return movieNotFound(res);
+    }
+
+    res.status(200).json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // DELETE /movies/:id (204 with no body)
-app.delete("/movies/:id", (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const index = movies.findIndex((m) => m.id === id);
+app.delete("/movies/:id", async (req, res, next) => {
+  const id = parseId(req, res);
+  if (id === null) return;
 
-  if (index === -1) {
-    return movieNotFound(res);
+  try {
+    const result = await pool.query(
+      "DELETE FROM movies WHERE id = $1 RETURNING id",
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return movieNotFound(res);
+    }
+
+    res.status(204).end();
+  } catch (error) {
+    next(error);
   }
-
-  movies.splice(index, 1);
-  res.status(204).end();
 });
 
 // Unknown route handler (must come after all routes)

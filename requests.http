@@ -1,67 +1,99 @@
-# Movie API — Week 2 requests
-# Run top to bottom after a fresh `node app.js` start.
-# Fresh state: id 1 Inception 2010 Sci-Fi, id 2 The Matrix 1999 Sci-Fi, id 3 Parasite 2019 Thriller.
-# After POST, id 4 = Arrival exists. PUT/PATCH keep id 1. DELETE removes id 1 near the end.
+# Movie API — Week 4 requests (PostgreSQL-backed)
+# Run top to bottom after `node app.js` with a seeded database (see database.sql).
+# Fresh state: id 1 Inception 2010 Christopher Nolan, id 2 The Matrix 1999 The Wachowskis,
+# id 3 Parasite 2019 Bong Joon-ho.
+
+### Database health check
+GET http://localhost:3001/health/database
 
 ### Get all movies
-GET http://localhost:3000/movies
+GET http://localhost:3001/movies
 
 ### Get one movie
-GET http://localhost:3000/movies/1
+GET http://localhost:3001/movies/1
 
 ### Get a missing movie
-GET http://localhost:3000/movies/999
+GET http://localhost:3001/movies/999
 
-### Create a valid movie (becomes id 4)
-POST http://localhost:3000/movies
+### Get with an invalid id
+GET http://localhost:3001/movies/abc
+
+### Create a valid movie
+POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
   "title": "Arrival",
-  "year": 2016,
-  "genre": "Sci-Fi"
+  "director": "Denis Villeneuve",
+  "year": 2016
 }
 
 ### Create an invalid movie
-POST http://localhost:3000/movies
+POST http://localhost:3001/movies
 Content-Type: application/json
 
 {
   "title": "",
+  "director": "Someone",
   "year": "not a number"
 }
 
-### Get all movies after create (should include Arrival id 4)
-GET http://localhost:3000/movies
+### Get all movies after create (should include Arrival)
+GET http://localhost:3001/movies
 
 ### PUT replace movie 1 (full replacement, keeps id 1)
-PUT http://localhost:3000/movies/1
+PUT http://localhost:3001/movies/1
 Content-Type: application/json
 
 {
   "title": "Inception",
-  "year": 2010,
-  "genre": "Sci-Fi"
+  "director": "Christopher Nolan",
+  "year": 2010
 }
 
-### Invalid incomplete PUT (missing year and genre)
-PUT http://localhost:3000/movies/1
+### Invalid incomplete PUT (missing director and year)
+PUT http://localhost:3001/movies/1
 Content-Type: application/json
 
 {
   "title": "The Matrix"
 }
 
-### PATCH movie 1 (only year changes)
-PATCH http://localhost:3000/movies/1
+### PUT with an invalid id
+PUT http://localhost:3001/movies/xyz
 Content-Type: application/json
 
 {
-  "year": 2000
+  "title": "The Matrix",
+  "director": "The Wachowskis",
+  "year": 1999
 }
 
+### PATCH movie 1 (only year changes)
+PATCH http://localhost:3001/movies/1
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### PATCH movie 1 (multiple fields)
+PATCH http://localhost:3001/movies/1
+Content-Type: application/json
+
+{
+  "title": "Inception",
+  "director": "Christopher Nolan"
+}
+
+### PATCH with an empty body
+PATCH http://localhost:3001/movies/1
+Content-Type: application/json
+
+{}
+
 ### PATCH with an invalid value
-PATCH http://localhost:3000/movies/1
+PATCH http://localhost:3001/movies/1
 Content-Type: application/json
 
 {
@@ -69,42 +101,36 @@ Content-Type: application/json
 }
 
 ### PATCH on a missing movie
-PATCH http://localhost:3000/movies/999
+PATCH http://localhost:3001/movies/999
 Content-Type: application/json
 
 {
   "year": 2001
 }
 
-### Filter by genre
-GET http://localhost:3000/movies?genre=Thriller
+### Filter by director
+GET http://localhost:3001/movies?director=Bong%20Joon-ho
 
-### Filter by minYear
-GET http://localhost:3000/movies?minYear=2010
+### Filter by year
+GET http://localhost:3001/movies?year=2010
 
-### Filter by genre and minYear
-GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000
-
-### Filter with no matches
-GET http://localhost:3000/movies?genre=Western
-
-### Filter + sort by year
-GET http://localhost:3000/movies?genre=Sci-Fi&minYear=2000&sort=year
+### Filter + sort
+GET http://localhost:3001/movies?director=Christopher%20Nolan&sortBy=year
 
 ### Sort by title
-GET http://localhost:3000/movies?sort=title
+GET http://localhost:3001/movies?sortBy=title
 
-### Invalid minYear
-GET http://localhost:3000/movies?minYear=invalid
+### Sort by id (default order)
+GET http://localhost:3001/movies?sortBy=id
 
-### Invalid sort
-GET http://localhost:3000/movies?sort=banana
+### Invalid sortBy
+GET http://localhost:3001/movies?sortBy=banana
 
 ### Delete movie 1 (204, no body)
-DELETE http://localhost:3000/movies/1
+DELETE http://localhost:3001/movies/1
 
 ### Delete the same movie again (404)
-DELETE http://localhost:3000/movies/1
+DELETE http://localhost:3001/movies/1
 
 ### Unknown route
-GET http://localhost:3000/does-not-exist
+GET http://localhost:3001/does-not-exist
