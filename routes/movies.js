@@ -1,21 +1,23 @@
-const express = require("express");
-const {
+import express from "express";
+import {
   getMovies,
   getMovieById,
   addMovie,
   replaceMovie,
   updateMovie,
   deleteMovie,
-} = require("../controllers/movieController");
-const validateMovieId = require("../middleware/validateMovieId");
+} from "../controllers/movieController.js";
+import validateMovieId from "../middleware/validateMovieId.js";
+import { validateMovie } from "../middleware/validateMovie.js";
+import { movieCreateSchema, movieUpdateSchema } from "../validation/movieValidation.js";
 
 const router = express.Router();
 
 router.get("/", getMovies);
 router.get("/:id", validateMovieId, getMovieById);
-router.post("/", addMovie);
-router.put("/:id", validateMovieId, replaceMovie);
-router.patch("/:id", validateMovieId, updateMovie);
+router.post("/", validateMovie(movieCreateSchema), addMovie);
+router.put("/:id", validateMovieId, validateMovie(movieCreateSchema), replaceMovie);
+router.patch("/:id", validateMovieId, validateMovie(movieUpdateSchema), updateMovie);
 router.delete("/:id", validateMovieId, deleteMovie);
 
-module.exports = router;
+export default router;

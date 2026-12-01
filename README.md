@@ -1,6 +1,6 @@
 # Movie API
 
-Express REST API for movies, backed by PostgreSQL (`pg`).
+Express 5 REST API for movies (ES Modules), backed by PostgreSQL (`pg`) with Joi request validation.
 
 ## Database setup
 
@@ -47,6 +47,19 @@ The API listens on `PORT` (default 3001) and exposes:
 - `DELETE /movies/:id`
 
 Example requests for VS Code REST Client are in `requests.http`.
+
+## Architecture
+
+```
+Client -> Router (routes/movies.js)
+       -> validateMovieId        (middleware: :id must be a positive integer -> res.locals.movieId)
+       -> validateMovie(Joi)     (middleware: body checked against movieCreateSchema / movieUpdateSchema)
+       -> Controller             (controllers/movieController.js: reads req/res, sets status + JSON)
+       -> Model                  (models/movieModel.js: all SQL, parameterized, returns plain data)
+       -> PostgreSQL             (config/db.js: shared pg Pool)
+```
+
+`notFoundHandler` (404 for unknown routes) and `errorHandler` (400 for malformed JSON, 500 otherwise) are registered last in `app.js`. Joi schemas live in `validation/movieValidation.js`; the `year` upper bound is computed at validation time.
 
 ## Neon (serverless Postgres) variant
 

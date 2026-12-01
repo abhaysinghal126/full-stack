@@ -1,11 +1,11 @@
-require("dotenv").config();
+import "dotenv/config";
 
-const express = require("express");
-const morgan = require("morgan");
-const pool = require("./config/db");
-const movieRouter = require("./routes/movies");
-const notFoundHandler = require("./middleware/notFoundHandler");
-const errorHandler = require("./middleware/errorHandler");
+import express from "express";
+import morgan from "morgan";
+import movieRouter from "./routes/movies.js";
+import * as movieModel from "./models/movieModel.js";
+import notFoundHandler from "./middleware/notFoundHandler.js";
+import errorHandler from "./middleware/errorHandler.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,8 +19,8 @@ app.use(morgan("dev"));
 // GET /health/database — verifies the Postgres connection
 app.get("/health/database", async (req, res, next) => {
   try {
-    const result = await pool.query("SELECT NOW() AS database_time");
-    res.status(200).json({ status: "ok", databaseTime: result.rows[0].database_time });
+    const databaseTime = await movieModel.databaseTime();
+    res.status(200).json({ status: "ok", databaseTime });
   } catch (error) {
     next(error);
   }
