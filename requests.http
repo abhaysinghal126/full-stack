@@ -164,3 +164,120 @@ POST http://localhost:3001/movies
 Content-Type: application/json
 
 { "title": "Broken", "year":
+
+### Week 6 — Authentication & Authorization
+
+### Register a new user (expect 201)
+POST http://localhost:3001/auth/register
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### Register the same user again (expect 409)
+POST http://localhost:3001/auth/register
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### Register with a short password (expect 400)
+POST http://localhost:3001/auth/register
+Content-Type: application/json
+
+{
+  "email": "short@example.com",
+  "password": "abc"
+}
+
+### Login with correct credentials (returns JWT)
+# @name login
+POST http://localhost:3001/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### Login with an unknown user (expect 401)
+POST http://localhost:3001/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "mySecret123"
+}
+
+### Login with an incorrect password (expect 401)
+POST http://localhost:3001/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "wrongPassword"
+}
+
+### Who am I? (authenticated, expect user info)
+GET http://localhost:3001/auth/me
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Public route — no token needed (GET /movies)
+GET http://localhost:3001/movies
+
+### Protected route without token (expect 401)
+POST http://localhost:3001/movies
+Content-Type: application/json
+
+{
+  "title": "No Auth",
+  "director": "Nobody",
+  "year": 2020
+}
+
+### Protected route with invalid token (expect 401)
+POST http://localhost:3001/movies
+Authorization: Bearer not.a.real.token
+Content-Type: application/json
+
+{
+  "title": "Bad Token",
+  "director": "Nobody",
+  "year": 2020
+}
+
+### Create a movie as logged-in user (expect 201)
+POST http://localhost:3001/movies
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### Update a movie as logged-in user (expect 200)
+PATCH http://localhost:3001/movies/1
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### Delete a movie as regular user (expect 403 — admin only)
+DELETE http://localhost:3001/movies/1
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Promote user to admin in PostgreSQL, then log in again:
+### UPDATE users SET role = 'admin' WHERE email = 'joe@example.com';
+### Then re-run the login request above to get a new token with role admin.
+
+### Delete a movie as admin (expect 204)
+DELETE http://localhost:3001/movies/1
+Authorization: Bearer {{login.response.body.$.token}}
